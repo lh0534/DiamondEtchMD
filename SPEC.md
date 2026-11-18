@@ -83,6 +83,7 @@ Not supported for `cycle-etch` (explicitly rejected by `validate()`).
 | `species` | `str` | `"O"` | `"O"`, `"H"`, `"Ar"`, `"O2"` — single-species mode only |
 | `energy` | `float` | `0.5` | eV; total dimer energy for O2 (split per-atom automatically) |
 | `ion_angle` | `float` | `0.0` | Ion beam angle in degrees from surface normal |
+| `ion_azimuth_random` | `bool` | `False` | Draw each ion's azimuth uniformly in [0°, 360°) (polar angle from `ion_angle`), seeded by impact and `seed_adjust`; logged to `ion_azimuth.txt` (`impact azimuth_deg`). Single-species ion/RIE runs only |
 | `fluence` | `int` | `50` | Total monolayers to simulate (single-species mode only) |
 
 **Species properties:**

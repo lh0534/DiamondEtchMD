@@ -1209,6 +1209,15 @@ def get_head_lmp(spec: SimSpec) -> str:
         radical_loop = ""
 
     loop_counter_line = f"variable    c equal ${{c}}+1\n"
+    if spec.ion_azimuth_random:
+        # new azimuth for every impact, seeded by (impact, seed_adjust); velx/vely were
+        # expanded with the config azimuth before the loop, so redefine them too
+        loop_counter_line += (
+            f"variable    ion_azimuth equal $(random(0.0,360.0,v_c*100000+v_seed_adjust*1000000+77))\n"
+            f"variable \tvelx equal sin(${{ion_angl}}*PI/180)*cos(${{ion_azimuth}}*PI/180)*${{vel}}\n"
+            f"variable \tvely equal sin(${{ion_angl}}*PI/180)*sin(${{ion_azimuth}}*PI/180)*${{vel}}\n"
+            f'print "${{c}} ${{ion_azimuth}}" append ion_azimuth.txt\n'
+        )
 
     ion_dump_open, etch_event_block, channeling_block, ion_dump_close = (
         _build_ion_dump_blocks(spec)
