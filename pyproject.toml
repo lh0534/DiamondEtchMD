@@ -11,15 +11,17 @@ authors = [
     {name = "Jack S. Draney",        email = "jackdraney@princeton.edu"},
 ]
 requires-python = ">=3.9"
-dependencies = []
-
-[project.optional-dependencies]
-analysis = [
+# Analysis and plotting dependencies are installed with the package (one `pip install`).
+dependencies = [
     "numpy>=1.21",
     "matplotlib>=3.5",
     "jax[cpu]>=0.4",
     "scipy>=1.7",
 ]
+
+[project.optional-dependencies]
+# Kept so older instructions (`pip install -e ".[analysis]"`) still work; now a no-op.
+analysis = []
 # lammps is a compiled cluster module — not on PyPI.
 # Install via the jaxmd conda env:
 #   /home/lh0534/.conda/envs/jaxmd/bin/python3 -m pytest tests/ -m lammps

@@ -524,12 +524,9 @@ correction applied to Ar-involved interactions. The parameterisation
 pip install -e .
 ```
 
-Requires Python ≥ 3.9. Core package has no third-party dependencies.
-Analysis and plotting require numpy and matplotlib:
-
-```bash
-pip install -e ".[analysis]"
-```
+Requires Python ≥ 3.9. This one command also installs everything analysis and
+plotting need (numpy, scipy, matplotlib, jax[cpu]); there is no separate
+`[analysis]` step.
 
 ---
 
