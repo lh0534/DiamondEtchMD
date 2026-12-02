@@ -84,6 +84,7 @@ Not supported for `cycle-etch` (explicitly rejected by `validate()`).
 | `energy` | `float` | `0.5` | eV; total dimer energy for O2 (split per-atom automatically) |
 | `ion_angle` | `float` | `0.0` | Ion beam angle in degrees from surface normal |
 | `ion_azimuth_random` | `bool` | `False` | Draw each ion's azimuth uniformly in [0°, 360°) (polar angle from `ion_angle`), seeded by impact and `seed_adjust`; logged to `ion_azimuth.txt` (`impact azimuth_deg`). Single-species ion/RIE runs only |
+| `ion_fate_log` | `bool` | `False` | Log the incident ion's fate every impact to `ion_fate.txt` (reflected / left in a cluster / retained / lost, with exit velocity or final position). Single-species ion-only runs (`flux_ratio = 0`) |
 | `fluence` | `int` | `50` | Total monolayers to simulate (single-species mode only) |
 
 **Species properties:**
@@ -410,6 +411,18 @@ Written once per ejection event (each time a cluster leaves the box or a channel
 | `Ar` | 5 | Number of Ar atoms in the ejected cluster |
 | `vcm_z` | 6 | Centre-of-mass z velocity (Å/fs); `0.0` marks forced CO₂ desorption |
 | `removal` | 7 | How it was removed: `0` = swept (left the surface moving up), `1` = burst-end cleanup (detached, any velocity), `2` = post-ion cleanup (`ion_product_cleanup`), `3` = forced CO₂ desorption. Absent in older files (`parse_etch_products` reads it as 0) |
+
+### `ion_fate.txt`
+
+Written with `ion_fate_log=True`: one row per impact (two if an O₂ ion splits between fates). Space-separated, no header. The ion is tagged right after insertion (group `iontrk`); when `sweep.lmp` removes an ejected cluster holding it, `ion_fate_sweep.lmp` logs it before deletion; after the post-impact thermalize, an ion still present is logged as retained.
+
+| Column | Index | Description |
+|--------|-------|-------------|
+| `impact` | 0 | Impact counter `c` |
+| `fate` | 1 | `0` = retained, `1` = left alone (reflected), `2` = left inside a larger ejected cluster, `3` = removed without being swept (channelled / escaped below the slab) |
+| `n_atoms` | 2 | Atoms in the ejected cluster (fates 1, 2); ion atoms still present (fate 0); 0 (fate 3) |
+| `vx vy vz` | 3–5 | Ion velocity at removal (Å/fs; fates 1, 2), else 0. Energy = ½mv² (1 amu·Å²/fs² = 103.64 eV) |
+| `x y z` | 6–8 | Ion position (Å, unwrapped across the periodic x/y boundaries) at removal (1, 2) or after thermalize (0), else 0 |
 
 ### Dump files (`etch_event_trajs/`)
 

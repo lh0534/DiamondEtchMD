@@ -224,6 +224,10 @@ def _make_sim_carbon_etch(spec: SimSpec, outdir: Path, mode: str) -> None:
         dst = outdir / fname
         if not dst.exists():
             shutil.copy(_TEMPLATES / fname, dst)
+    if getattr(spec, "ion_fate_log", False):
+        dst = outdir / "ion_fate_sweep.lmp"
+        if not dst.exists():
+            shutil.copy(_TEMPLATES / "ion_fate_sweep.lmp", dst)
     if spec.co2_desorb_fraction > 0:
         dst = outdir / "co2_desorption.lmp"
         if not dst.exists():
@@ -353,6 +357,10 @@ def _make_sim_diamond_etch(spec: SimSpec, outdir: Path, mode: str) -> None:
         dst = outdir / fname
         if not dst.exists():
             shutil.copy(_TEMPLATES / fname, dst)
+    if getattr(spec, "ion_fate_log", False):
+        dst = outdir / "ion_fate_sweep.lmp"
+        if not dst.exists():
+            shutil.copy(_TEMPLATES / "ion_fate_sweep.lmp", dst)
     if spec.co2_desorb_fraction > 0:
         dst = outdir / "co2_desorption.lmp"
         if not dst.exists():

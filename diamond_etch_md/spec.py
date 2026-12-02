@@ -111,6 +111,7 @@ class SimSpec:
     energy:                 float = 0.5      # eV  (single-species mode only)
     ion_angle:              Union[float, Tuple[float, float]] = 0.0  # deg from normal; or (polar, azimuth)
     ion_azimuth_random:     bool  = False  # draw each ion's azimuth uniformly in [0, 360) deg (ion_angle polar kept)
+    ion_fate_log:           bool  = False  # log each incident ion's fate + exit velocity to ion_fate.txt (ion-only runs)
     fluence:                int   = 50       # monolayers (single-species mode only)
     ml:                     int   = 0        # atoms per monolayer; 0 = compute from ml_factor*x*y
     box_x:                  int   = 9        # lattice units
@@ -358,6 +359,11 @@ def _validate_burst(spec: "SimSpec", obj, where: str) -> None:
 
 
 def validate(spec: "SimSpec") -> None:
+    if spec.ion_fate_log and (spec.phases is not None or spec.ion_mix is not None
+                              or spec.initial_config_file is not None or spec.single_impact
+                              or spec.flux_ratio > 0):
+        sys.exit("ion_fate_log is only supported for single-species ion-only runs "
+                 "(flux_ratio = 0; not cycling, ion_mix, carbon-etch or single-impact).")
     if spec.ion_azimuth_random and (spec.phases is not None or spec.ion_mix is not None
                                     or spec.initial_config_file is not None or spec.single_impact):
         sys.exit("ion_azimuth_random is only supported for single-species ion/RIE runs "

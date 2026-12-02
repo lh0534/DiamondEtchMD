@@ -1,0 +1,11 @@
+# ion_fate_sweep.lmp — included by sweep.lmp (ion_fate_log runs) just before an ejected
+# cluster is deleted.  If the cluster holds the incident ion (group iontrk, set right
+# after the ion is inserted), log it to ion_fate.txt:
+#   impact  fate  n_atoms  vx vy vz  x y z
+# fate 1 = the ion left alone (reflected), 2 = it left inside a larger cluster;
+# n_atoms = atoms in the cluster; v (Å/fs) and position (Å) are the ion's at removal.
+group       ion_in_clust intersect iontrk small_clust
+if "$(count(ion_in_clust)) > 0" then &
+"print '${c} $(1+(count(small_clust)>count(ion_in_clust))) $(count(small_clust)) $(vcm(ion_in_clust,x)) $(vcm(ion_in_clust,y)) $(vcm(ion_in_clust,z)) $(xcm(ion_in_clust,x)) $(xcm(ion_in_clust,y)) $(xcm(ion_in_clust,z))' append ion_fate.txt" &
+"variable ion_out equal 1"
+group       ion_in_clust delete
