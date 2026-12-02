@@ -10,15 +10,15 @@ authors = [
     {name = "Louis E.S. Hoffenberg", email = "lhoff@princeton.edu"},
     {name = "Jack S. Draney",        email = "jackdraney@princeton.edu"},
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"   # ovito>=3.15.5 (needed by the bundled .ovito presets) has no 3.9 wheels
 # Everything (analysis, plots, OVITO renders, movies) installs with the package: one `pip install`.
 # Not pip-installable: LAMMPS (the cluster's Kokkos/GPU module) and Xvfb (for renders; on Della).
 dependencies = [
-    "numpy>=1.21",
+    "numpy>=1.24",         # RHEL9 python3-numpy 1.23.5 lacks numpy._typing (breaks ovito)
     "matplotlib>=3.5",
     "jax[cpu]>=0.4",
     "scipy>=1.7",
-    "ovito>=3.10",        # renders (--render, diamond-etch-md-render)
+    "ovito>=3.15.5",      # renders; bundled presets are saved by 3.15.5 (--render, diamond-etch-md-render)
     "imageio-ffmpeg",     # ffmpeg binary for movies when the system has none
 ]
 

@@ -521,12 +521,18 @@ correction applied to Ar-involved interactions. The parameterisation
 ## Installation
 
 ```bash
+module load anaconda3/2024.10            # on Della; any Python >= 3.10 works
+conda create -n etch python=3.11 -y && conda activate etch
 pip install -e .
 ```
 
-Requires Python ≥ 3.9. This one command also installs everything analysis and
-plotting need (numpy, scipy, matplotlib, jax[cpu]); there is no separate
-`[analysis]` step.
+Requires Python ≥ 3.10 (the system `/usr/bin/python3` on Della is 3.9 and too old).
+This one command installs everything analysis, plotting, OVITO renders and movies
+need (numpy, scipy, matplotlib, jax[cpu], ovito, imageio-ffmpeg); there is no separate
+`[analysis]` or `[render]` step. Not pip-installable: LAMMPS (the cluster's
+Kokkos/GPU module, loaded by the submit scripts) and Xvfb (used for renders; present on Della).
+Submit scripts run auto-plot with the Python that created them, so build sims from
+the environment you installed into.
 
 ---
 
