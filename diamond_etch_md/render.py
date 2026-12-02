@@ -15,6 +15,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from ._tools import conda_lib, ffmpeg_exe, ovito_env, ovito_python
+
 
 # ---------------------------------------------------------------------------
 # Ovito session file patching
@@ -160,7 +162,7 @@ vp.render_image(
 def _hstack_images(left: Path, right: Path, out: Path) -> None:
     """Combine two images horizontally (side by side) using ffmpeg."""
     subprocess.run(
-        ["ffmpeg", "-y", "-i", str(left), "-i", str(right),
+        [ffmpeg_exe(), "-y", "-i", str(left), "-i", str(right),
          "-filter_complex", "hstack", str(out)],
         check=True, capture_output=True,
     )
@@ -452,9 +454,8 @@ _SLURM_SCRIPT = """\
 #SBATCH --account={account}
 #SBATCH --mem={mem}G
 
-export LD_LIBRARY_PATH=/usr/licensed/anaconda3/2024.10/lib:$LD_LIBRARY_PATH
-
-python -W ignore {render_script}
+{ld_export}
+{python} -W ignore {render_script}
 """
 
 _SLURM_RENDER_SCRIPT = """\
@@ -551,6 +552,9 @@ def render_slurm(dump_path, scene_path, output_path, fps=15, cores=16,
             account=account,
             mem=mem_gb,
             render_script=render_script,
+            python=ovito_python(),
+            ld_export=(f"export LD_LIBRARY_PATH={conda_lib(ovito_python())}:$LD_LIBRARY_PATH\n"
+                       if conda_lib(ovito_python()) else ""),
         ))
         slurm_script = f.name
 
@@ -584,7 +588,7 @@ def _stitch(frames_to_render, frame_dir, output_path, fps, verbose=True):
     if verbose:
         print(f"Stitching {len(frames_to_render)} frames → {output_path}")
     subprocess.run([
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0",
+        ffmpeg_exe(), "-y", "-f", "concat", "-safe", "0",
         "-i", str(list_file),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18",
         str(output_path),
@@ -594,11 +598,6 @@ def _stitch(frames_to_render, frame_dir, output_path, fps, verbose=True):
 # ---------------------------------------------------------------------------
 # Phase-end snapshot renders (cycling)
 # ---------------------------------------------------------------------------
-
-_ANACONDA_LIB = "/usr/licensed/anaconda3/2024.10/lib"
-# OVITO + the LD_LIBRARY_PATH fix are tested with this interpreter; jobs may run
-# auto-plot under a different python3 (e.g. 3.10 from the LAMMPS module).
-_OVITO_PYTHON = "/usr/licensed/anaconda3/2024.10/bin/python3"
 
 
 def _run_render_jobs(out_dir, jobs, preset="standard", size=None, views=(0,),
@@ -628,11 +627,8 @@ def _run_render_jobs(out_dir, jobs, preset="standard", size=None, views=(0,),
     code = (f"import sys; sys.path.insert(0, {pkg_root!r}); "
             f"from diamond_etch_md.render import _render_worker; "
             f"_render_worker({str(job_file)!r})")
-    python = _OVITO_PYTHON if Path(_OVITO_PYTHON).exists() else sys.executable
-    env = {**os.environ,
-           "LD_LIBRARY_PATH": _ANACONDA_LIB + ":" + os.environ.get("LD_LIBRARY_PATH", "")}
-    env.pop("PYTHONHOME", None)
-    env.pop("PYTHONPATH", None)
+    python = ovito_python()
+    env = ovito_env(python)
     try:
         result = _run_with_xvfb([python, "-W", "ignore", "-c", code], env=env)
     finally:

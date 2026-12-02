@@ -727,9 +727,10 @@ def render_main():
         diamond-etch-md-render --list-presets
     """
     import os, sys
-    _ANA_LIB = "/usr/licensed/anaconda3/2024.10/lib"
-    if _ANA_LIB not in os.environ.get("LD_LIBRARY_PATH", ""):
-        os.environ["LD_LIBRARY_PATH"] = _ANA_LIB + ":" + os.environ.get("LD_LIBRARY_PATH", "")
+    from ._tools import conda_lib
+    _lib = conda_lib(sys.executable)      # OVITO's Qt needs the env's libs first (conda only)
+    if _lib and _lib not in os.environ.get("LD_LIBRARY_PATH", "").split(":"):
+        os.environ["LD_LIBRARY_PATH"] = _lib + ":" + os.environ.get("LD_LIBRARY_PATH", "")
         os.execv(sys.executable, [sys.executable] + sys.argv)
 
     import argparse, warnings

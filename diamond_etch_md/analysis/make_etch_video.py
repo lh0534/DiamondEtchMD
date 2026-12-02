@@ -222,11 +222,9 @@ def render_frames(sim_dir: Path, step: int, frames_dir: Path,
 
 def stitch_video(frames_dir: Path, fps: int, out_path: Path):
     """Call ffmpeg to stitch PNGs into mp4."""
-    if shutil.which("ffmpeg") is None:
-        raise RuntimeError("ffmpeg not found on PATH")
-
+    from .._tools import ffmpeg_exe
     cmd = [
-        "ffmpeg", "-y",
+        ffmpeg_exe(), "-y",
         "-framerate", str(fps),
         "-i", str(frames_dir / "frame_%05d.png"),
         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",  # libx264 requires even dimensions

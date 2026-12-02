@@ -308,16 +308,20 @@ def _save_movie(anim, sim_dir, out_stem, fps, gif_width, mp4_dpi):
     such as the phase shading)."""
     import subprocess
     from matplotlib.animation import PillowWriter, FFMpegWriter
+    import matplotlib
+    from .._tools import ffmpeg_exe
     sim_dir = Path(sim_dir)
     gif = sim_dir / f'{out_stem}.gif'
-    if not shutil.which('ffmpeg'):
+    ffmpeg = ffmpeg_exe(required=False)
+    if not ffmpeg:
         anim.save(gif, writer=PillowWriter(fps=fps), dpi=80)
         return [gif]
     mp4 = sim_dir / f'{out_stem}.mp4'
+    matplotlib.rcParams['animation.ffmpeg_path'] = ffmpeg
     anim.save(mp4, writer=FFMpegWriter(fps=fps, bitrate=4000), dpi=mp4_dpi)
     vf = (f"scale={gif_width}:-1:flags=lanczos,split[a][b];"
           f"[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none")
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4),
+    subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-i", str(mp4),
                     "-vf", vf, str(gif)], check=True)
     return [gif, mp4]
 

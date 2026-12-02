@@ -11,17 +11,22 @@ authors = [
     {name = "Jack S. Draney",        email = "jackdraney@princeton.edu"},
 ]
 requires-python = ">=3.9"
-# Analysis and plotting dependencies are installed with the package (one `pip install`).
+# Everything (analysis, plots, OVITO renders, movies) installs with the package: one `pip install`.
+# Not pip-installable: LAMMPS (the cluster's Kokkos/GPU module) and Xvfb (for renders; on Della).
 dependencies = [
     "numpy>=1.21",
     "matplotlib>=3.5",
     "jax[cpu]>=0.4",
     "scipy>=1.7",
+    "ovito>=3.10",        # renders (--render, diamond-etch-md-render)
+    "imageio-ffmpeg",     # ffmpeg binary for movies when the system has none
 ]
 
 [project.optional-dependencies]
 # Kept so older instructions (`pip install -e ".[analysis]"`) still work; now a no-op.
+# (render likewise: OVITO is now a core dependency.)
 analysis = []
+render = []
 # lammps is a compiled cluster module — not on PyPI.
 # Install via the jaxmd conda env:
 #   /home/lh0534/.conda/envs/jaxmd/bin/python3 -m pytest tests/ -m lammps

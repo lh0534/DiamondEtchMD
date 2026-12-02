@@ -11,6 +11,9 @@ The generated script:
     re-queues the same script if not done (auto re-submit)
 """
 
+import shlex
+import sys
+
 from ..spec import SimSpec, CyclePhase
 
 
@@ -24,7 +27,7 @@ def _plot_loop_block(interval_hours: int) -> str:
         f"_PLOT_PID=\"\"\n"
         f"( while true; do\n"
         f"      sleep {interval_s}\n"
-        f"      python3 auto-plot.py --no-cna 2>>plot.log || true\n"
+        f"      \"$DEM_PYTHON\" auto-plot.py --no-cna 2>>plot.log || true\n"
         f"  done ) &\n"
         f"_PLOT_PID=$!\n"
     )
@@ -40,7 +43,7 @@ def _cna_loop_block(interval_hours: int) -> str:
         f"_CNA_PID=\"\"\n"
         f"( while true; do\n"
         f"      sleep {interval_s}\n"
-        f"      python3 auto-plot.py --cna-run 2>>plot.log || true\n"
+        f"      \"$DEM_PYTHON\" auto-plot.py --cna-run 2>>plot.log || true\n"
         f"  done ) &\n"
         f"_CNA_PID=$!\n"
     )
@@ -56,7 +59,7 @@ def _dump_loop_block(interval_hours: int) -> str:
         f"_DUMP_PID=\"\"\n"
         f"( while true; do\n"
         f"      sleep {interval_s}\n"
-        f"      python3 make_impact_dump.py . 2>>plot.log || true\n"
+        f"      \"$DEM_PYTHON\" make_impact_dump.py . 2>>plot.log || true\n"
         f"  done ) &\n"
         f"_DUMP_PID=$!\n"
     )
@@ -74,7 +77,7 @@ def _final_plot_block(ml_var: str = "$ML", fixed_z: bool = False) -> str:
     """Run a final plot with CNA strided to 1-per-ML after normal completion."""
     return (
         f"echo \"Running final analysis plots ...\"\n"
-        f"python3 auto-plot.py --cna-stride {ml_var} --render{' --fixed-z' if fixed_z else ''} 2>>plot.log || true\n"
+        f"\"$DEM_PYTHON\" auto-plot.py --cna-stride {ml_var} --render{' --fixed-z' if fixed_z else ''} 2>>plot.log || true\n"
     )
 
 
@@ -126,6 +129,11 @@ def get_submit_script(spec: SimSpec) -> str:
         f"\n"
         f"module purge\n"
         f"module load {spec.lammps_module}\n"
+        f"\n"
+        f"# Python with DiamondEtchMD installed (the one that wrote this script), for\n"
+        f"# auto-plot/render; falls back to python3 if that interpreter is gone.\n"
+        f"DEM_PYTHON={shlex.quote(sys.executable)}\n"
+        f"[ -x \"$DEM_PYTHON\" ] || DEM_PYTHON=python3\n"
         f"\n"
         f"mkdir -p etch_event_trajs impact_snaps\n"
         f"\n"
@@ -270,6 +278,11 @@ def get_submit_script_carbon_etch(spec: "SimSpec") -> str:
         f"\n"
         f"module purge\n"
         f"module load {spec.lammps_module}\n"
+        f"\n"
+        f"# Python with DiamondEtchMD installed (the one that wrote this script), for\n"
+        f"# auto-plot/render; falls back to python3 if that interpreter is gone.\n"
+        f"DEM_PYTHON={shlex.quote(sys.executable)}\n"
+        f"[ -x \"$DEM_PYTHON\" ] || DEM_PYTHON=python3\n"
         f"\n"
         f"mkdir -p etch_event_trajs impact_snaps\n"
         f"\n"
@@ -436,6 +449,11 @@ def get_submit_script_single_impact(spec: SimSpec) -> str:
         f"module purge\n"
         f"module load {spec.lammps_module}\n"
         f"\n"
+        f"# Python with DiamondEtchMD installed (the one that wrote this script), for\n"
+        f"# auto-plot/render; falls back to python3 if that interpreter is gone.\n"
+        f"DEM_PYTHON={shlex.quote(sys.executable)}\n"
+        f"[ -x \"$DEM_PYTHON\" ] || DEM_PYTHON=python3\n"
+        f"\n"
         f"mkdir -p etch_event_trajs impact_snaps\n"
         f"\n"
         f"export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK\n"
@@ -546,6 +564,11 @@ def get_submit_script_cycle_etch(spec: SimSpec) -> str:
         f"\n"
         f"module purge\n"
         f"module load {spec.lammps_module}\n"
+        f"\n"
+        f"# Python with DiamondEtchMD installed (the one that wrote this script), for\n"
+        f"# auto-plot/render; falls back to python3 if that interpreter is gone.\n"
+        f"DEM_PYTHON={shlex.quote(sys.executable)}\n"
+        f"[ -x \"$DEM_PYTHON\" ] || DEM_PYTHON=python3\n"
         f"\n"
         f"mkdir -p etch_event_trajs impact_snaps\n"
         f"\n"
