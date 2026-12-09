@@ -139,6 +139,45 @@ def _radical_etch_sequence(nc_records: List[Dict]) -> List[float]:
     return yields
 
 
+def _is_burst_run(spec) -> bool:
+    if spec is None:
+        return False
+    return bool(getattr(spec, 'radical_burst', False)
+                or any(getattr(p, 'radical_burst', False) for p in (spec.phases or [])))
+
+
+def _burst_atoms(sim_dir, spec, nc_records: List[Dict], ml: int) -> Dict:
+    """Radicals behind each burst row of ncarbon.txt: {(impact, 1): (n_atoms, n_skipped)}.
+
+    A burst writes one ncarbon row for all its O atoms.  The count comes from
+    radical_log.txt (one line per atom, including draws skipped below the energy
+    threshold, which are never inserted); runs without that file use the nominal
+    burst size round(flux_ratio) of the phase the burst belongs to (a burst logged
+    as impact c precedes ion c + 1).
+    """
+    from ._common import read_radical_log
+    keys = [(r['impact'], r['cn']) for r in nc_records if r['cn'] > 0 and r['impact'] > 0]
+    path = Path(sim_dir) / 'radical_log.txt'
+    out = {}
+    if path.exists():
+        log = read_radical_log(path)
+        n, skip = {}, {}
+        for imp, sim in zip(log['impact'].tolist(), log['simulated'].tolist()):
+            n[imp] = n.get(imp, 0) + 1
+            skip[imp] = skip.get(imp, 0) + (0 if sim else 1)
+        for k in keys:
+            if k[0] in n:
+                out[k] = (n[k[0]], skip[k[0]])
+    for k in keys:
+        if k in out:
+            continue
+        obj = spec
+        if spec.phases:
+            obj = spec.phases[_phase_of_impact(k[0] + 1, spec, ml)]
+        out[k] = (max(1, round(getattr(obj, 'flux_ratio', 0) or 0)), 0)
+    return out
+
+
 # ── main analysis function ────────────────────────────────────────────────────
 
 def analyze_run(
@@ -186,8 +225,18 @@ def analyze_run(
     n_radical = sum(1 for r in nc if r['cn'] > 0)
     n0 = nc[0]['n_carbon'] if nc else 0
 
+    # Burst runs: one ncarbon row (cn = 1) per burst of several O atoms, so
+    # per-radical statistics divide by the atoms in each burst, not the rows.
+    is_burst = has_radicals_nc and _is_burst_run(spec)
+    burst_atoms = _burst_atoms(sim_dir, spec, nc, ml) if is_burst else {}
+    n_bursts = None
+    if is_burst:
+        n_bursts = n_radical
+        n_radical = sum(n for n, _ in burst_atoms.values())
+
     stats: Dict = {'is_cycling': is_cyc, 'ml': ml,
-                   'n_ion_impacts': n_ion, 'n_radical_impacts': n_radical}
+                   'n_ion_impacts': n_ion, 'n_radical_impacts': n_radical,
+                   'is_burst': is_burst, 'n_bursts': n_bursts}
 
     # ── etch yield ────────────────────────────────────────────────────────────
     ion_yields = [max(0.0, v) for v in _ion_etch_sequence(nc)]
@@ -197,12 +246,20 @@ def analyze_run(
 
     if has_radicals_nc:
         rad_yields = _radical_etch_sequence(nc)
-        ry_mean, ry_err = block_stats(rad_yields, n_blocks)
+        if is_burst:
+            # per-burst C removed / atoms in that burst; mean = total C / total atoms
+            rad_keys_b = [(r['impact'], r['cn']) for r in nc if r['cn'] > 0]
+            n_at = np.array([burst_atoms.get(k, (1, 0))[0] for k in rad_keys_b], dtype=float)
+            ry = np.asarray(rad_yields, dtype=float)
+            ry_mean = float(ry.sum() / n_at.sum()) if n_at.sum() > 0 else 0.0
+            ry_err = block_stats(ry / n_at, n_blocks)[1]
+        else:
+            ry_mean, ry_err = block_stats(rad_yields, n_blocks)
         stats['etch_yield_per_radical'] = ry_mean
         stats['etch_yield_per_radical_err'] = ry_err
         # Total C removed (ion + radical steps) normalised by number of ion impacts
         stats['etch_yield_total_per_ion'] = (
-            (ey_mean * n_ion + ry_mean * n_radical) / n_ion
+            (ey_mean * n_ion + float(np.sum(rad_yields))) / n_ion
         ) if n_ion > 0 else 0.0
     else:
         stats['etch_yield_per_radical'] = None
@@ -243,7 +300,40 @@ def analyze_run(
     # (nC=0, nH=0, nO=1, nAr=0, cn>0).  Count unique (impact, cn) steps that
     # ejected at least one such product; sticking = 1 - bounce_rate.
     # Block averaging is done over the per-radical binary bounce sequence.
-    if has_radicals_nc and ep:
+    if is_burst and ep:
+        # Burst: count reflected O atoms, not steps.  An O atom is reflected if it
+        # leaves in a pure-O product (O or recombined O2) during its burst
+        # (cn = 1 products, swept or burst-end cleanup).  Draws skipped below the
+        # energy threshold are never inserted and count as reflected.
+        if not any(r['cn'] > 0 for r in ep):
+            # runs built before burst products were tagged cn = 1: not separable
+            stats['n_radical_bounce'] = None
+            stats['radical_sticking'] = None
+            stats['radical_sticking_err'] = None
+            stats['burst_products_untagged'] = True
+        else:
+            o_refl: Dict = {}
+            for r in ep:
+                if (r['cn'] > 0 and r['n_C'] == 0 and r['n_H'] == 0 and r['n_Ar'] == 0
+                        and r['n_O'] > 0):
+                    k = (r['impact'], r['cn'])
+                    o_refl[k] = o_refl.get(k, 0) + r['n_O']
+            keys = [(r['impact'], r['cn']) for r in nc if r['cn'] > 0]
+            n_at = np.array([burst_atoms[k][0] for k in keys], dtype=float)
+            n_sk = np.array([burst_atoms[k][1] for k in keys], dtype=float)
+            refl = np.minimum(np.array([o_refl.get(k, 0) for k in keys], dtype=float),
+                              n_at - n_sk)
+            frac = (refl + n_sk) / n_at
+            stats['n_radical_bounce'] = int(refl.sum())
+            stats['radical_sticking'] = 1.0 - float((refl + n_sk).sum() / n_at.sum())
+            stats['radical_sticking_err'] = block_stats(frac, n_blocks)[1]
+            stats['n_radical_skipped'] = int(n_sk.sum())
+            if n_sk.sum() > 0:
+                n_in = n_at - n_sk
+                m = n_in > 0
+                stats['radical_sticking_simulated'] = 1.0 - float(refl.sum() / n_in.sum())
+                stats['radical_sticking_simulated_err'] = block_stats(refl[m] / n_in[m], n_blocks)[1]
+    elif has_radicals_nc and ep:
         rad_bounce_steps = {
             (r['impact'], r['cn'])
             for r in ep
@@ -313,7 +403,11 @@ def analyze_run(
                     'o_content': [],
                 }
             phase_stats[key]['ion_etch'].append(max(0.0, float(rec['ion_etch'])))
-            phase_stats[key]['radical_etch'].append(float(rec['radical_etch']))
+            # radical_etch is C removed by all radicals since the previous ion
+            n_rad = sum(burst_atoms.get(k, (1, 0))[0] for k in rec.get('radical_rows', []))
+            if n_rad > 0:
+                phase_stats[key].setdefault('radical_c', []).append(float(rec['radical_etch']))
+                phase_stats[key].setdefault('radical_n', []).append(n_rad)
             phase_stats[key]['o_content'].append(rec['n_oxygen'] / ml)
 
         # ── per-phase O uptake at phase-end ───────────────────────────────────
@@ -377,7 +471,9 @@ def analyze_run(
                 'name':                   ps['name'],
                 'etch_yield_mean':        float(np.mean(ps['ion_etch'])) if ps['ion_etch'] else 0.0,
                 'etch_yield_err':         block_stats(ps['ion_etch'], n_blocks)[1],
-                'radical_etch_mean':      float(np.mean(ps['radical_etch'])) if ps['radical_etch'] else 0.0,
+                # C per radical: total radical-step C / radicals in the phase
+                'radical_etch_mean':      (float(np.sum(ps['radical_c']) / np.sum(ps['radical_n']))
+                                           if ps.get('radical_n') else 0.0),
                 'o_content_mean':         float(np.mean(ps['o_content'])) if ps['o_content'] else 0.0,
                 'o_end_mean':             ps.get('o_end_mean', 0.0),
                 'o_end_err':              ps.get('o_end_err', 0.0),
@@ -450,11 +546,21 @@ def write_summary(stats: Dict, path) -> None:
         lines.append(
             f"  Radical etch yield (C/radical):{_fmt(stats.get('etch_yield_per_radical'), stats.get('etch_yield_per_radical_err'))}"
         )
+        if stats.get('is_burst'):
+            lines.append(
+                f"  Radicals:                      {stats.get('n_radical_impacts')} O atoms "
+                f"in {stats.get('n_bursts')} bursts"
+            )
         sc = stats.get('radical_sticking')
         nb = stats.get('n_radical_bounce')
         if sc is not None:
+            what = "reflected O atoms" if stats.get('is_burst') else "bounces"
             lines.append(
-                f"  Radical sticking coefficient:{_fmt(sc, stats.get('radical_sticking_err'))}  ({nb} bounces / {stats.get('n_radical_impacts')} radicals)"
+                f"  Radical sticking coefficient:{_fmt(sc, stats.get('radical_sticking_err'))}  ({nb} {what} / {stats.get('n_radical_impacts')} radicals)"
+            )
+        elif stats.get('burst_products_untagged'):
+            lines.append(
+                "  Radical sticking coefficient:  n/a (burst products not tagged cn = 1 in this run)"
             )
         rp = stats.get('radical_sampling')
         if rp:

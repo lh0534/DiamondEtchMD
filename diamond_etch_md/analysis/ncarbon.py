@@ -97,7 +97,9 @@ def parse_ncarbon_cycling(path, spec=None) -> List[Dict[str, Any]]:
     list of dict with keys:
         impact (int), cycle_idx (int), phase_idx (int), phase_name (str),
         n_carbon_pre_ion (int), n_carbon (int), n_hydrogen (int), n_oxygen (int),
-        radical_etch (int), ion_etch (int)
+        radical_etch (int), ion_etch (int),
+        radical_rows (list of (impact, cn) keys of the radical rows since the
+        previous ion: one key per radical, or one per burst in burst runs)
     """
     raw = parse_ncarbon(path)
     if not raw:
@@ -117,6 +119,7 @@ def parse_ncarbon_cycling(path, spec=None) -> List[Dict[str, Any]]:
     sim_start = next((r for r in raw if r['impact'] > 0), raw[0])
     prev_ion_nc = sim_start['n_carbon']
     last_radical_nc = prev_ion_nc
+    radical_rows = []
 
     for r in raw:
         if r['impact'] == 0:
@@ -134,6 +137,7 @@ def parse_ncarbon_cycling(path, spec=None) -> List[Dict[str, Any]]:
                 'n_oxygen':         r['n_oxygen'],
                 'ion_etch':         ion_etch,
                 'radical_etch':     radical_etch,
+                'radical_rows':     radical_rows,
                 'cycle_idx':        0,
                 'phase_idx':        0,
                 'phase_name':       '',
@@ -155,8 +159,10 @@ def parse_ncarbon_cycling(path, spec=None) -> List[Dict[str, Any]]:
             records.append(rec)
             prev_ion_nc = r['n_carbon']
             last_radical_nc = r['n_carbon']
+            radical_rows = []
         else:
             last_radical_nc = r['n_carbon']
+            radical_rows.append((r['impact'], r['cn']))
 
     return records
 
